@@ -1077,8 +1077,8 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
   }
   function carryOverTasks() {
     const cur = page();
-    const pending = cur.tasks.filter((t) => (t.status === 0 || t.status === 2) && String(t.text || '').trim());
-    if (!pending.length) { toast('내일로 보낼 미완료·미룬 할 일이 없어요'); return; }
+    const pending = cur.tasks.filter((t) => t.status === 2 && String(t.text || '').trim());
+    if (!pending.length) { toast('내일로 보낼 미뤄짐(→) 표시된 할 일이 없어요'); return; }
     const nextDate = addDays(cur.date, 1);
     let targetId = Object.keys(pages).find((id) => pages[id].date === nextDate);
     if (!targetId) {
