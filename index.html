@@ -197,7 +197,6 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
 .total { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; }
 .total .n { font-family: var(--font-mono); font-size: 20px; min-width: 2.4ch; text-align: center; border-bottom: 1.5px solid var(--line); padding: 0 4px; }
 .total .plan { flex-basis: 100%; color: var(--muted); font-size: 12px; }
-.total .ov-warn { flex-basis: 100%; color: var(--danger); font-size: 12px; font-weight: 500; }
 .lgd { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 12px; color: var(--muted); }
 .lgd .it { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
 .lgd .dot, .opt .dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
@@ -589,10 +588,9 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
       if (k.status === 2 || k.status === 3) return { s: prevEnd, e: prevEnd + (k.dur || 0), pinned: false, ov: false, skipped: true };
       const pinned = !!k.startTime;
       if (pinned) {
-        // 직접 정한 시각: 하루 시작 이후로 맞추고, 앞 일정이 자정을 넘겼다면 같은 흐름의 다음 날로 본다
+        // 직접 정한 시각: 새벽 4시(GRID_ORIGIN) 기준 하루 범위로 맞춘다
         let a = parseHM(k.startTime);
-        while (a < S) a += 1440;
-        while (a < prevEnd - 720) a += 1440;
+        while (a < GRID_ORIGIN) a += 1440;
         t = a;
       }
       const s = t, e = t + (k.dur || 0);
@@ -1233,7 +1231,7 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
       if (r.mode === 'weekly' && parseYmd(p.date).getDay() !== r.wd) return;
       if (p.tasks.some((k) => k.rid === r.id) || (p.rskip && p.rskip[r.id])) return;
       const nt = task(r.cat, r.text, r.dur, 0); nt.rid = r.id; nt.startTime = r.time;
-      const sc = schedule(p), st = parseHM(r.time) < parseHM(p.start) ? parseHM(r.time) + 1440 : parseHM(r.time);
+      const sc = schedule(p), st = parseHM(r.time) < GRID_ORIGIN ? parseHM(r.time) + 1440 : parseHM(r.time);
       let idx = sc.findIndex((x) => x.s > st); if (idx < 0) idx = p.tasks.length;
       p.tasks.splice(idx, 0, nt); added++;
     });
@@ -1325,20 +1323,15 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
       for (let j = 0; j < 6; j++) { const c = el('div', { class: thick ? 'thick' : '' }); cells.push(c); g.append(c); }
     }
   }
-  let gridOverflowMin = 0;
   function paintGrid(p, sc) {
     const segs = cells.map(() => []);
-    gridOverflowMin = 0;
     p.tasks.forEach((t, i) => {
       if (!t.dur || t.status === 2 || t.status === 3) return;
       const col = catOf(t).color, alpha = t.status === 1 ? 1 : 0.5;
       let m = sc[i].s, guard = 0;
       while (m < sc[i].e && guard++ < 300) {
         const rel = m - GRID_ORIGIN;
-        if (rel >= 1440) {
-          gridOverflowMin += (sc[i].e - m);
-          break;
-        }
+        if (rel >= 1440) break;
         const abs = ((rel % 1440) + 1440) % 1440, ci = Math.floor(abs / 10), inCell = abs % 10;
         const take = Math.min(10 - inCell, sc[i].e - m);
         segs[ci].push({ a: inCell, b: inCell + take, col: col, alpha: alpha });
@@ -1378,9 +1371,6 @@ h1 small { font-size: 15px; font-weight: 400; margin-left: 6px; color: var(--mut
     const box = $('#total'); box.textContent = '';
     box.append('총 학습시간', el('span', { class: 'n', text: String(Math.floor(done / 60)) }), '시간', el('span', { class: 'n', text: String(done % 60) }), '분',
       el('span', { class: 'plan', text: '완료한 일정 기준 · 계획한 학습시간 ' + durKo(plan) }));
-    if (gridOverflowMin > 0) {
-      box.append(el('span', { class: 'ov-warn', text: '⚠ 하루 시간표(새벽 4시 마감)를 ' + durKo(gridOverflowMin) + ' 초과했어요' }));
-    }
   }
   function renderLegend() {
     const box = $('#lgd'); box.textContent = '';
